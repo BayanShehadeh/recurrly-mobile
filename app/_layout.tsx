@@ -6,11 +6,13 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import 'react-native-reanimated';
 import '../global.css';
 
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
+const publishableKey = (
+  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''
+).trim();
 
 if (!publishableKey) {
   throw new Error(
@@ -37,16 +39,53 @@ function RootLayoutContent() {
     'sans-light': require('../assets/fonts/PlusJakartaSans-Light.ttf'),
   });
 
-  const ready = (fontsLoaded || !!fontError) && authLoaded;
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    if (ready) {
+    if (fontsReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [ready]);
+  }, [fontsReady]);
 
-  if (!ready) {
-    return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (!fontsReady) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
+    );
+  }
+
+  if (!authLoaded) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.background,
+          paddingHorizontal: 24,
+          gap: 12,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text
+          style={{
+            textAlign: 'center',
+            fontFamily: 'sans-medium',
+            color: colors.mutedForeground,
+          }}
+        >
+          Connecting to Clerk...
+        </Text>
+      </View>
+    );
   }
 
   return (
@@ -64,7 +103,10 @@ function RootLayoutContent() {
 
 export default function RootLayout() {
   return (
-    <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+    <ClerkProvider
+      publishableKey={publishableKey}
+      tokenCache={Platform.OS === 'web' ? undefined : tokenCache}
+    >
       <RootLayoutContent />
     </ClerkProvider>
   );

@@ -39,12 +39,22 @@ export function formatCurrency(
 }
 
 /**
- * Formats a subscription status for UI display.
- * Example: "active" / "past_due" → "Active" / "Past Due".
+ * Formats a date/time for subscription card details.
+ * Example: "2025-03-20T10:00:00.000Z" → "03/20/2025".
  */
-export function formatStatusLabel(status: string): string {
-  return status
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+export function formatSubscriptionDateTime(value?: string): string {
+  if (!value) return "Not provided";
+  const parsedDate = dayjs(value);
+  return parsedDate.isValid()
+    ? parsedDate.format("MM/DD/YYYY")
+    : "Not provided";
+}
+
+/**
+ * Formats a subscription status for UI display.
+ * Example: "active" → "Active".
+ */
+export function formatStatusLabel(value?: string): string {
+  if (!value) return "Unknown";
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }

@@ -1,19 +1,21 @@
+import CreateSubscriptionModal from "@/components/CreateSubscriptionModal";
 import ListHeading from "@/components/ListHeading";
 import SubscriptionCard from "@/components/SubscriptionCard";
 import UpcomingSubscriptionCard from "@/components/UpcomingSubscriptionCard";
 import {
   HOME_BALANCE,
-  HOME_SUBSCRIPTIONS,
   HOME_USER,
   UPCOMING_SUBSCRIPTIONS,
 } from "@/constants/data";
 import { icons } from "@/constants/icon";
 import images from "@/constants/images";
 import { colors, spacing } from "@/constants/them";
+import { useSubscriptionStore } from "@/lib/subscriptionStore";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Image } from "expo-image";
 import { useState } from "react";
 import {
+  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,94 +37,111 @@ const balance = {
 
 export default function HomeScreen() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const { subscriptions, addSubscription } = useSubscriptionStore();
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      <ScrollView
+      <FlatList
+        data={subscriptions}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <View style={styles.user}>
-            <Image source={user.avatar} style={styles.avatar} />
-            <Text
-              style={styles.userName}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              {user.name}
-            </Text>
-          </View>
-
-          <Pressable style={styles.addButton} accessibilityRole="button">
-            <Image
-              source={icons.plus}
-              style={styles.addIcon}
-              contentFit="contain"
-            />
-          </Pressable>
-        </View>
-
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Balance</Text>
-
-          <View style={styles.balanceRow}>
-            <Text style={styles.balanceAmount}>{balance.amount}</Text>
-            <Text style={styles.balanceDate}>{balance.nextRenewalDate}</Text>
-          </View>
-        </View>
-
-        <View>
-          <ListHeading title="Upcoming" />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.upcomingRow}
-          >
-            {UPCOMING_SUBSCRIPTIONS.length === 0 ? (
-              <Text style={styles.emptyState}>No upcoming renewals yet.</Text>
-            ) : (
-              UPCOMING_SUBSCRIPTIONS.map((item) => (
-                <UpcomingSubscriptionCard key={item.id} data={item} />
-              ))
-            )}
-          </ScrollView>
-        </View>
-
-        <View style={styles.subscriptionsSection}>
-          <ListHeading title="All Subscriptions" />
-          {HOME_SUBSCRIPTIONS.length === 0 ? (
-            <Text style={styles.emptyState}>No subscriptions yet.</Text>
-          ) : (
-            HOME_SUBSCRIPTIONS.map((item) => (
-              <View key={item.id} style={styles.subscriptionItem}>
-                <SubscriptionCard
-                  name={item.name}
-                  price={item.price}
-                  currency={item.currency}
-                  icon={item.icon}
-                  billing={item.billing}
-                  color={item.color}
-                  category={item.category}
-                  plan={item.plan}
-                  renewalDate={item.renewalDate}
-                  paymentMethod={item.paymentMethod}
-                  status={item.status}
-                  startDate={item.startDate}
-                  expanded={expandedId === item.id}
-                  onPress={() =>
-                    setExpandedId((current) =>
-                      current === item.id ? null : item.id,
-                    )
-                  }
-                  onCancelPress={() => {}}
-                />
+        ListHeaderComponent={
+          <>
+            <View style={styles.header}>
+              <View style={styles.user}>
+                <Image source={user.avatar} style={styles.avatar} />
+                <Text
+                  style={styles.userName}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {user.name}
+                </Text>
               </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
+
+              <Pressable
+                style={styles.addButton}
+                accessibilityRole="button"
+                onPress={() => setIsModalVisible(true)}
+              >
+                <Image
+                  source={icons.add}
+                  style={styles.addIcon}
+                  contentFit="contain"
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.balanceCard}>
+              <Text style={styles.balanceLabel}>Balance</Text>
+
+              <View style={styles.balanceRow}>
+                <Text style={styles.balanceAmount}>{balance.amount}</Text>
+                <Text style={styles.balanceDate}>{balance.nextRenewalDate}</Text>
+              </View>
+            </View>
+
+            <View>
+              <ListHeading title="Upcoming" />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.upcomingRow}
+              >
+                {UPCOMING_SUBSCRIPTIONS.length === 0 ? (
+                  <Text style={styles.emptyState}>No upcoming renewals yet.</Text>
+                ) : (
+                  UPCOMING_SUBSCRIPTIONS.map((item) => (
+                    <UpcomingSubscriptionCard key={item.id} data={item} />
+                  ))
+                )}
+              </ScrollView>
+            </View>
+
+            <View style={styles.subscriptionsSection}>
+              <ListHeading title="All Subscriptions" />
+            </View>
+          </>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.subscriptionItem}>
+            <SubscriptionCard
+              name={item.name}
+              price={item.price}
+              currency={item.currency}
+              icon={item.icon}
+              billing={item.billing}
+              color={item.color}
+              category={item.category}
+              plan={item.plan}
+              renewalDate={item.renewalDate}
+              paymentMethod={item.paymentMethod}
+              status={item.status}
+              startDate={item.startDate}
+              expanded={expandedId === item.id}
+              onPress={() =>
+                setExpandedId((current) =>
+                  current === item.id ? null : item.id,
+                )
+              }
+              onCancelPress={() => {}}
+            />
+          </View>
+        )}
+        ListEmptyComponent={
+          <Text style={styles.emptyState}>No subscriptions yet.</Text>
+        }
+        extraData={expandedId}
+      />
+
+      <CreateSubscriptionModal
+        visible={isModalVisible}
+        onClose={() => setIsModalVisible(false)}
+        onSubmit={addSubscription}
+      />
     </SafeAreaView>
   );
 }

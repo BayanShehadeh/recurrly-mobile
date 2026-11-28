@@ -2,9 +2,9 @@ import { Stack } from 'expo-router';
 
 export default function SubscriptionsLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: 'Subscriptions' }} />
-      <Stack.Screen name="[id]" options={{ title: 'Details' }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="[id]" />
     </Stack>
   );
 }
