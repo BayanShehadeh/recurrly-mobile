@@ -2,18 +2,17 @@ import CreateSubscriptionModal from "@/components/CreateSubscriptionModal";
 import ListHeading from "@/components/ListHeading";
 import SubscriptionCard from "@/components/SubscriptionCard";
 import UpcomingSubscriptionCard from "@/components/UpcomingSubscriptionCard";
-import {
-  HOME_BALANCE,
-  HOME_USER,
-  UPCOMING_SUBSCRIPTIONS,
-} from "@/constants/data";
+import { HOME_BALANCE } from "@/constants/data";
 import { icons } from "@/constants/icon";
 import images from "@/constants/images";
 import { colors, spacing } from "@/constants/them";
 import { useSubscriptionStore } from "@/lib/subscriptionStore";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useUser } from "@clerk/expo";
+import dayjs from "dayjs";
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePostHog } from "posthog-react-native";
 import {
   FlatList,
   Pressable,
@@ -24,21 +23,75 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Later: replace with user data from the database
-const user = {
-  avatar: images.avatar,
-  name: HOME_USER.name,
-};
-
 const balance = {
   amount: formatCurrency(HOME_BALANCE.amount),
   nextRenewalDate: formatDate(HOME_BALANCE.nextRenewalDate),
 };
 
 export default function HomeScreen() {
+  const { user } = useUser();
+  const posthog = usePostHog();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const { subscriptions, addSubscription } = useSubscriptionStore();
+
+  const upcomingSubscriptions = useMemo(() => {
+    const now = dayjs();
+    const nextWeek = now.add(7, "days");
+
+    return subscriptions
+      .filter(
+        (sub) =>
+          sub.status === "active" &&
+          !!sub.renewalDate &&
+          dayjs(sub.renewalDate).isAfter(now) &&
+          dayjs(sub.renewalDate).isBefore(nextWeek),
+      )
+      .sort((a, b) =>
+        dayjs(a.renewalDate).diff(dayjs(b.renewalDate)),
+      )
+      .map((sub) => ({
+        id: sub.id,
+        icon: sub.icon,
+        name: sub.name,
+        price: sub.price,
+        currency: sub.currency,
+        daysLeft: Math.max(
+          1,
+          dayjs(sub.renewalDate)
+            .startOf("day")
+            .diff(dayjs().startOf("day"), "day"),
+        ),
+      }));
+  }, [subscriptions]);
+
+  const displayName =
+    user?.firstName ||
+    user?.fullName ||
+    user?.emailAddresses[0]?.emailAddress ||
+    "User";
+
+  const handleSubscriptionPress = (item: Subscription) => {
+    const isExpanding = expandedId !== item.id;
+    setExpandedId((current) => (current === item.id ? null : item.id));
+    posthog.capture(
+      isExpanding ? "subscription_expanded" : "subscription_collapsed",
+      {
+        subscription_name: item.name,
+        subscription_id: item.id,
+      },
+    );
+  };
+
+  const handleCreateSubscription = (newSubscription: Subscription) => {
+    addSubscription(newSubscription);
+    posthog.capture("subscription_created", {
+      subscription_name: newSubscription.name,
+      subscription_price: newSubscription.price,
+      subscription_frequency: newSubscription.frequency ?? null,
+      subscription_category: newSubscription.category ?? null,
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -51,14 +104,19 @@ export default function HomeScreen() {
           <>
             <View style={styles.header}>
               <View style={styles.user}>
-                <Image source={user.avatar} style={styles.avatar} />
+                <Image
+                  source={
+                    user?.imageUrl ? { uri: user.imageUrl } : images.avatar
+                  }
+                  style={styles.avatar}
+                />
                 <Text
                   style={styles.userName}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}
                 >
-                  {user.name}
+                  {displayName}
                 </Text>
               </View>
 
@@ -91,10 +149,10 @@ export default function HomeScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.upcomingRow}
               >
-                {UPCOMING_SUBSCRIPTIONS.length === 0 ? (
+                {upcomingSubscriptions.length === 0 ? (
                   <Text style={styles.emptyState}>No upcoming renewals yet.</Text>
                 ) : (
-                  UPCOMING_SUBSCRIPTIONS.map((item) => (
+                  upcomingSubscriptions.map((item) => (
                     <UpcomingSubscriptionCard key={item.id} data={item} />
                   ))
                 )}
@@ -122,11 +180,7 @@ export default function HomeScreen() {
               status={item.status}
               startDate={item.startDate}
               expanded={expandedId === item.id}
-              onPress={() =>
-                setExpandedId((current) =>
-                  current === item.id ? null : item.id,
-                )
-              }
+              onPress={() => handleSubscriptionPress(item)}
               onCancelPress={() => {}}
             />
           </View>
@@ -140,7 +194,7 @@ export default function HomeScreen() {
       <CreateSubscriptionModal
         visible={isModalVisible}
         onClose={() => setIsModalVisible(false)}
-        onSubmit={addSubscription}
+        onSubmit={handleCreateSubscription}
       />
     </SafeAreaView>
   );

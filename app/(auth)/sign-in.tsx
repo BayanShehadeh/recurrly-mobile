@@ -2,6 +2,7 @@ import { useAuth, useSignIn } from '@clerk/expo';
 import { authStyles as styles } from '@/constants/authStyles';
 import { Link, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
+import { usePostHog } from 'posthog-react-native';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,6 +19,7 @@ export default function SignIn() {
   const { isLoaded } = useAuth();
   const { signIn, errors, fetchStatus } = useSignIn();
   const router = useRouter();
+  const posthog = usePostHog();
 
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
@@ -39,6 +41,12 @@ export default function SignIn() {
           return;
         }
 
+        posthog.identify(emailAddress, {
+          $set: { email: emailAddress },
+          $set_once: { first_sign_in_date: new Date().toISOString() },
+        });
+        posthog.capture('user_signed_in', { email: emailAddress });
+
         const url = decorateUrl('/(tabs)');
         if (url.startsWith('http')) {
           router.replace('/(tabs)' as Href);
@@ -58,6 +66,9 @@ export default function SignIn() {
     });
 
     if (error) {
+      posthog.capture('user_sign_in_failed', {
+        error_message: error.message,
+      });
       return;
     }
 

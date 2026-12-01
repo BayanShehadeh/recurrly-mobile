@@ -1,10 +1,19 @@
 import { colors, spacing } from '@/constants/them';
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
+import { usePostHog } from 'posthog-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function SubscriptionDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const posthog = usePostHog();
+
+  useEffect(() => {
+    if (id && typeof id === 'string' && id.trim()) {
+      posthog.capture('subscription_details_viewed', { subscription_id: id });
+    }
+  }, [id, posthog]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>

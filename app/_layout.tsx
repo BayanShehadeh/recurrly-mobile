@@ -1,12 +1,18 @@
 import { ClerkProvider, useAuth } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { colors } from '@/constants/them';
+import { posthog } from '@/src/config/posthog';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import {
+  Stack,
+  useGlobalSearchParams,
+  usePathname,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { PostHogProvider } from 'posthog-react-native';
 import 'react-native-reanimated';
 import '../global.css';
 
@@ -30,6 +36,9 @@ export const unstable_settings = {
 
 function RootLayoutContent() {
   const { isLoaded: authLoaded } = useAuth();
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+  const previousPathname = useRef<string | undefined>(undefined);
   const [fontsLoaded, fontError] = useFonts({
     'sans-regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
     'sans-medium': require('../assets/fonts/PlusJakartaSans-Medium.ttf'),
@@ -40,6 +49,27 @@ function RootLayoutContent() {
   });
 
   const fontsReady = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      const sanitizedParams = Object.keys(params).reduce(
+        (acc, key) => {
+          const value = params[key];
+          if (['id', 'tab', 'view'].includes(key) && value !== undefined) {
+            acc[key] = value;
+          }
+          return acc;
+        },
+        {} as Record<string, string | string[]>,
+      );
+
+      posthog.screen(pathname, {
+        previous_screen: previousPathname.current ?? null,
+        ...sanitizedParams,
+      });
+      previousPathname.current = pathname;
+    }
+  }, [pathname, params]);
 
   useEffect(() => {
     if (fontsReady) {
@@ -103,11 +133,20 @@ function RootLayoutContent() {
 
 export default function RootLayout() {
   return (
-    <ClerkProvider
-      publishableKey={publishableKey}
-      tokenCache={Platform.OS === 'web' ? undefined : tokenCache}
+    <PostHogProvider
+      client={posthog}
+      autocapture={{
+        captureScreens: false,
+        captureTouches: true,
+        propsToCapture: ['testID'],
+      }}
     >
-      <RootLayoutContent />
-    </ClerkProvider>
+      <ClerkProvider
+        publishableKey={publishableKey}
+        tokenCache={Platform.OS === 'web' ? undefined : tokenCache}
+      >
+        <RootLayoutContent />
+      </ClerkProvider>
+    </PostHogProvider>
   );
 }

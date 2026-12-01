@@ -3,6 +3,7 @@ import images from '@/constants/images';
 import { colors, spacing } from '@/constants/them';
 import { Image } from 'expo-image';
 import { useState } from 'react';
+import { usePostHog } from 'posthog-react-native';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,12 +16,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export default function Settings() {
   const { signOut } = useClerk();
   const { user, isLoaded } = useUser();
+  const posthog = usePostHog();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
+    posthog.capture('user_signed_out');
     try {
       await signOut();
+      posthog.reset();
     } catch (error) {
       console.error('Sign-out failed:', error);
     } finally {
